@@ -1,11 +1,8 @@
 
 let socket = null;
 let audioContext = null;
-let audioReadyPromise = null;
-let audioWarmed = false;
 
 const VOLUME = 0.7;
-const BEEP_GAIN = 0.5;
 const BEEP_FREQUENCY = 880;
 const BEEP_DURATION = 0.15;
 
@@ -16,92 +13,63 @@ let reconnectDelay = RECONNECT_DELAY_INITIAL;
 let reconnectTimer = null;
 let reconnecting = false;
 
-function initializeAudio() {
-  if (
-    audioReadyPromise &&
-    audioContext &&
-    audioContext.state === "running"
-  ) {
-    return audioReadyPromise;
+async function initializeAudio() {
+  const AudioContextClass =
+    window.AudioContext || window.webkitAudioContext;
+
+  if (!AudioContextClass) {
+    throw new Error("AudioContext no disponible.");
   }
 
-  audioReadyPromise = (async () => {
-    const AudioContextClass =
-      window.AudioContext || window.webkitAudioContext;
+  if (!audioContext) {
+    audioContext = new AudioContextClass();
+  }
 
-    if (!AudioContextClass) {
-      throw new Error("AudioContext no disponible.");
-    }
+  if (audioContext.state === "suspended") {
+    await audioContext.resume();
+  }
 
-    if (!audioContext) {
-      audioContext = new AudioContextClass();
-    }
+  if (audioContext.state !== "running") {
+    throw new Error("El contexto de audio no está activo.");
+  }
 
-    if (audioContext.state !== "running") {
-      await audioContext.resume();
-    }
-
-    if (audioContext.state !== "running") {
-      throw new Error("El contexto de audio no está activo.");
-    }
-
-    if (!audioWarmed) {
-      const oscillator = audioContext.createOscillator();
-      const gain = audioContext.createGain();
-      const startAt = audioContext.currentTime;
-
-      gain.gain.setValueAtTime(0, startAt);
-
-      oscillator.connect(gain);
-      gain.connect(audioContext.destination);
-
-      oscillator.start(startAt);
-      oscillator.stop(startAt + 0.05);
-
-      audioWarmed = true;
-      console.log("[OBS BEEPER] Audio preparado.");
-    }
-
-    return audioContext;
-  })().catch(error => {
-    audioReadyPromise = null;
-    throw error;
-  });
-
-  return audioReadyPromise;
+  return audioContext;
 }
 
 async function playBeep() {
   try {
     await initializeAudio();
 
-    if (!audioContext || audioContext.state !== "running") {
-      console.warn("[OBS BEEPER] Audio todavía no está disponible.");
-      return;
-    }
-
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
 
-    const startAt = audioContext.currentTime + 0.03;
-    const peakVolume = Math.max(VOLUME * BEEP_GAIN, 0.0001);
+    const startAt = audioContext.currentTime;
+    const stopAt = startAt + BEEP_DURATION;
 
     oscillator.type = "sine";
     oscillator.frequency.value = BEEP_FREQUENCY;
 
-    gain.gain.setValueAtTime(peakVolume, startAt);
+    gain.gain.setValueAtTime(
+      Math.max(0.0001, VOLUME * 0.15),
+      startAt
+    );
+
     gain.gain.exponentialRampToValueAtTime(
       0.0001,
-      startAt + BEEP_DURATION
+      stopAt
     );
 
     oscillator.connect(gain);
     gain.connect(audioContext.destination);
 
     oscillator.start(startAt);
-    oscillator.stop(startAt + BEEP_DURATION);
+    oscillator.stop(stopAt);
+
   } catch (error) {
-    console.error("[OBS BEEPER] Error reproduciendo sonido:", error);
+    console.error(
+      "[OBS BEEPER] Error reproduciendo sonido:",
+      error
+    );
   }
 }
 
@@ -125,6 +93,7 @@ function connect() {
 
   socket.onopen = () => {
     console.log("[OBS BEEPER] Conexión establecida.");
+
     reconnectDelay = RECONNECT_DELAY_INITIAL;
     reconnecting = false;
   };
@@ -144,8 +113,12 @@ function connect() {
 
         playBeep();
       }
+
     } catch (error) {
-      console.error("[OBS BEEPER] Error procesando mensaje:", error);
+      console.error(
+        "[OBS BEEPER] Error procesando mensaje:",
+        error
+      );
     }
   };
 
@@ -155,6 +128,7 @@ function connect() {
 
   socket.onclose = () => {
     console.warn("[OBS BEEPER] Conexión cerrada.");
+
     socket = null;
     scheduleReconnect();
   };
@@ -180,8 +154,12 @@ function scheduleReconnect() {
   );
 }
 
+// Inicialización
 initializeAudio().catch(error => {
-  console.error("[OBS BEEPER] No se pudo preparar el audio:", error);
+  console.error(
+    "[OBS BEEPER] No se pudo inicializar el audio:",
+    error
+  );
 });
 
 connect();
