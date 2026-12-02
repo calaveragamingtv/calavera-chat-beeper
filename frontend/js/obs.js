@@ -117,7 +117,7 @@ function connect() {
   const protocol =
     location.protocol === "https:" ? "wss:" : "ws:";
 
-  const url = \`\${protocol}//\${location.host}/ws\`;
+  const url = `${protocol}//${location.host}/ws`;
 
   console.log("[OBS BEEPER] Conectando a Cloudflare...");
 
@@ -139,7 +139,7 @@ function connect() {
 
       if (data.type === "chat_message") {
         console.log(
-          \`[OBS BEEPER] Mensaje recibido desde \${data.platform}.\`
+          `[OBS BEEPER] Mensaje recibido desde ${data.platform}.`
         );
 
         playBeep();
@@ -166,7 +166,7 @@ function scheduleReconnect() {
   reconnecting = true;
 
   console.log(
-    \`[OBS BEEPER] Reconectando en \${reconnectDelay / 1000} segundos...\`
+    `[OBS BEEPER] Reconectando en ${reconnectDelay / 1000} segundos...`
   );
 
   reconnectTimer = setTimeout(() => {
