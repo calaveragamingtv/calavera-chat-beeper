@@ -1,6 +1,7 @@
 
 let socket = null;
 let audioContext = null;
+let audioEnabled = false;
 
 const VOLUME = 0.7;
 const BEEP_FREQUENCY = 880;
@@ -12,6 +13,8 @@ const RECONNECT_DELAY_MAX = 30000;
 let reconnectDelay = RECONNECT_DELAY_INITIAL;
 let reconnectTimer = null;
 let reconnecting = false;
+
+const activationButton = document.getElementById("audioActivation");
 
 async function initializeAudio() {
   const AudioContextClass =
@@ -36,41 +39,77 @@ async function initializeAudio() {
   return audioContext;
 }
 
-async function playBeep() {
+activationButton.addEventListener("click", async () => {
+  activationButton.disabled = true;
+  activationButton.textContent = "ACTIVANDO...";
+
   try {
     await initializeAudio();
 
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
+    audioEnabled = true;
+    activationButton.classList.add("hidden");
 
-    const startAt = audioContext.currentTime;
-    const stopAt = startAt + BEEP_DURATION;
+    console.log("[OBS BEEPER] Audio activado manualmente.");
 
-    oscillator.type = "sine";
-    oscillator.frequency.value = BEEP_FREQUENCY;
-
-    gain.gain.setValueAtTime(
-      Math.max(0.0001, VOLUME * 0.15),
-      startAt
-    );
-
-    gain.gain.exponentialRampToValueAtTime(
-      0.0001,
-      stopAt
-    );
-
-    oscillator.connect(gain);
-    gain.connect(audioContext.destination);
-
-    oscillator.start(startAt);
-    oscillator.stop(stopAt);
+    // Beep de confirmación
+    playBeep();
 
   } catch (error) {
+    activationButton.disabled = false;
+    activationButton.textContent = "REINTENTAR ACTIVACIÓN";
+
     console.error(
-      "[OBS BEEPER] Error reproduciendo sonido:",
+      "[OBS BEEPER] No se pudo activar el audio:",
       error
     );
   }
+});
+
+function playBeep() {
+  if (!audioEnabled || !audioContext) {
+    return;
+  }
+
+  if (audioContext.state !== "running") {
+    console.warn("[OBS BEEPER] Audio suspendido. Intentando reanudar.");
+
+    audioContext.resume()
+      .then(() => {
+        if (audioContext.state === "running") {
+          playBeep();
+        }
+      })
+      .catch(error => {
+        console.error("[OBS BEEPER] Error reanudando audio:", error);
+      });
+
+    return;
+  }
+
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+
+  const startAt = audioContext.currentTime;
+  const stopAt = startAt + BEEP_DURATION;
+
+  oscillator.type = "sine";
+  oscillator.frequency.value = BEEP_FREQUENCY;
+
+  gain.gain.setValueAtTime(
+    Math.max(0.0001, VOLUME * 0.15),
+    startAt
+  );
+
+  gain.gain.exponentialRampToValueAtTime(
+    0.0001,
+    stopAt
+  );
+
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+
+  oscillator.start(startAt);
+  oscillator.stop(stopAt);
 }
 
 function connect() {
@@ -153,14 +192,6 @@ function scheduleReconnect() {
     RECONNECT_DELAY_MAX
   );
 }
-
-// Inicialización
-initializeAudio().catch(error => {
-  console.error(
-    "[OBS BEEPER] No se pudo inicializar el audio:",
-    error
-  );
-});
 
 connect();
 
