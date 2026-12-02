@@ -3,6 +3,8 @@ let socket = null;
 let audioContext = null;
 
 const VOLUME = 0.7;
+const BEEP_GAIN = 0.5;
+
 const RECONNECT_DELAY_INITIAL = 1000;
 const RECONNECT_DELAY_MAX = 30000;
 
@@ -49,7 +51,7 @@ function playBeep() {
     oscillator.frequency.value = 880;
 
     gain.gain.setValueAtTime(
-      Math.max(VOLUME * 0.15, 0.0001),
+      Math.max(VOLUME * BEEP_GAIN, 0.0001),
       audioContext.currentTime
     );
 
@@ -151,7 +153,6 @@ function scheduleReconnect() {
   );
 }
 
-// Inicialización automática para OBS.
 initializeAudio();
 connect();
 
